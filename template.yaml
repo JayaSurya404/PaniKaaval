@@ -1,16 +1,166 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: PaniKaaval frost warnings
+Parameters:
+  DashboardOrigin:
+    Type: String
+    Default: http://localhost:3000
+  EnableAI:
+    Type: String
+    AllowedValues: ['true','false']
+    Default: 'false'
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 384
+    Timeout: 28
 Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref DashboardOrigin]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [Content-Type]
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 3
+        ThrottlingBurstLimit: 8
+  Farms:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: farm_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: farm_id, KeyType: HASH}
+  Alerts:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: farm_id, AttributeType: S}
+        - {AttributeName: night_key, AttributeType: S}
+      KeySchema:
+        - {AttributeName: farm_id, KeyType: HASH}
+        - {AttributeName: night_key, KeyType: RANGE}
   Health:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: python3.12
       CodeUri: functions/
       Handler: health.handler
       Events:
         Health:
           Type: HttpApi
           Properties:
-            Path: /health
+            ApiId: !Ref Api
+            Path: '/health'
             Method: GET
+  Advisor:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: functions/
+      Handler: functions.advisor.handler
+      Timeout: 17
+      MemorySize: 768
+      Environment:
+        Variables:
+          MODEL: amazon.nova-lite-v1:0
+          ENABLE_AI: !Ref EnableAI
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+            - Effect: Allow
+              Action: translate:TranslateText
+              Resource: '*'
+  Scheduler:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: functions/
+      Handler: functions.pipeline.scheduled
+      Timeout: 180
+      Environment:
+        Variables:
+          ADVISOR: !Ref Advisor
+          FARMS: !Ref Farms
+          ALERTS: !Ref Alerts
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Farms
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Alerts
+        - LambdaInvokePolicy:
+            FunctionName: !Ref Advisor
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:ConditionCheckItem
+              Resource: !GetAtt Alerts.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/panikaaval/telegram/*
+      Events:
+        Check:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(3 hours)
+            FlexibleTimeWindow:
+              Mode: 'OFF'
+  Dashboard:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: functions/
+      Handler: functions.api.handler
+      Environment:
+        Variables:
+          ADVISOR: !Ref Advisor
+          FARMS: !Ref Farms
+          ALERTS: !Ref Alerts
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref Farms
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Alerts
+        - LambdaInvokePolicy:
+            FunctionName: !Ref Advisor
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:ConditionCheckItem
+              Resource: !GetAtt Alerts.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/panikaaval/telegram/*
+      Events:
+        Route0:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: '/farms'
+            Method: GET
+        Route1:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: '/farms/{id}'
+            Method: GET
+        Route2:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: '/replay'
+            Method: GET
+        Route3:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: '/replay/run'
+            Method: POST
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}
