@@ -200,3 +200,71 @@ def test_strands_tools_and_validation(aws, monkeypatch):
     monkeypatch.setattr(BaseClient, "_make_api_call", converse)
     assert advisor.generate(report, "tomato", "seedling", base) == base
     assert sorted(seen) == ["get_crop_playbook", "get_risk_report"]
+
+
+@pytest.mark.parametrize("language", ["ta", "en", "hi"])
+def test_onboarding(aws, monkeypatch, language):
+    from functions import bot
+
+    out = []
+    monkeypatch.setattr(
+        bot, "request", lambda method, **data: out.append((method, data))
+    )
+    monkeypatch.setattr(bot, "forecast", pipeline.weather.forecast)
+    assert bot.handler({"headers": {}}, None)["statusCode"] == 403
+
+    def send(uid, text="", **extra):
+        msg = {
+            "message": {"chat": {"type": "private", "id": 4444}, "text": text, **extra},
+            "update_id": uid,
+        }
+        event = {
+            "headers": {"x-telegram-bot-api-secret-token": "test"},
+            "body": json.dumps(msg),
+        }
+        assert bot.handler(event, None)["statusCode"] == 200
+        return out[-1][1]["text"]
+
+    send(1, "/start")
+    send(2, language)
+    send(3, "bad location")
+    send(4, location=dict(latitude=11.4, longitude=76.7))
+    send(5, "unknown crop")
+    send(6, "tomato")
+    send(7, "seedling")
+    assert "77/100" in send(8, "yes")
+    assert "4.3" in send(9, "/status")
+    before = len(out)
+    send(9, "/status")
+    assert len(out) == before
+    send(10, "/language")
+    send(11, "ta")
+    assert "தக்காளி" in send(12, "/status")
+    send(13, "/stop")
+    assert "/start" in send(14, "/status")
+    assert not next(f["active"] for f in storage.farms() if f["chat_id"] == 4444)
+
+
+def test_private_buttons_and_language(aws, monkeypatch):
+    from functions import bot
+
+    calls = []
+    monkeypatch.setattr(
+        bot, "request", lambda method, **params: calls.append((method, params))
+    )
+    msg = {"chat": {"type": "private", "id": 8123}, "text": "/start"}
+    bot.process({"update_id": 1, "message": msg})
+    kb = calls[-1][1]["reply_markup"]["inline_keyboard"]
+    assert kb[0][1]["callback_data"] == "ta"
+    cb = {"message": msg, "data": "ta", "id": "inline"}
+    bot.process({"update_id": 2, "callback_query": cb})
+    assert calls[-2][0] == "answerCallbackQuery"
+    assert calls[-1][1]["reply_markup"]["keyboard"][0][0]["request_location"]
+    before = len(calls)
+    bot.process(
+        {
+            "update_id": 3,
+            "message": {"chat": {"type": "group", "id": -5}, "text": "/start"},
+        }
+    )
+    assert len(calls) == before

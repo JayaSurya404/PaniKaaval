@@ -110,6 +110,40 @@ Resources:
             ScheduleExpression: rate(3 hours)
             FlexibleTimeWindow:
               Mode: 'OFF'
+  Telegram:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: functions/
+      Handler: functions.bot.handler
+      Timeout: 28
+      Environment:
+        Variables:
+          ADVISOR: !Ref Advisor
+          FARMS: !Ref Farms
+          ALERTS: !Ref Alerts
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Farms
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Alerts
+        - LambdaInvokePolicy:
+            FunctionName: !Ref Advisor
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:ConditionCheckItem
+              Resource: !GetAtt Alerts.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/panikaaval/telegram/*
+      Events:
+        Telegram:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /telegram/webhook
+            Method: POST
   Dashboard:
     Type: AWS::Serverless::Function
     Metadata:

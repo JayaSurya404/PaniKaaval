@@ -33,12 +33,23 @@ def run_replay(body):
     opts = json.loads(body)
     if not isinstance(opts, dict):
         raise ValueError()
-    if opts.get("send_to_telegram"):
-        return api.respond({"error": "Use the signed operator route"}, 403)
+    send = opts.pop("send_to_telegram", False) is True
+    if send and not Path(".local/test-chat-id").exists():
+        return api.respond({"error": "Pair your test chat first."}, 403)
+    body = json.dumps(opts)
     result = api.handler(dict(routeKey="POST /replay/run", body=body), None)
-    if result["statusCode"] == 200 and opts.get("simulate") is True:
+    if result["statusCode"] == 200 and (send or opts.get("simulate") is True):
         data = json.loads(result["body"])
         if data["eligible"]:
+            if send:
+                keys = ("message_en", "message_local", "sources")
+                data["delivery"] = pipeline.deliver(
+                    {"farm_id": "demo#ooty"},
+                    data["report"],
+                    {k: data[k] for k in keys},
+                    replay=str(int(time.time() // 10)),
+                )
+                return api.respond(data)
             data["delivery"] = "simulated"
             r = data["report"]
             row = dict(
@@ -89,7 +100,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "POST":
                 if (
-                    self.headers.get("Origin", ORIGIN) != ORIGIN
+                    self.headers.get("Origin", ORIGIN)
+                    not in (ORIGIN, f"http://localhost:{PORT}")
                     or self.headers.get_content_type() != "application/json"
                 ):
                     return self.send("{}", 403)
@@ -97,6 +109,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size <= 4096:
                     return self.send("{}", 400)
                 body = self.rfile.read(size).decode()
+                if json.loads(body).get("send_to_telegram") and not self.headers.get(
+                    "Origin"
+                ):
+                    return self.send("{}", 403)
                 if path == "/replay/run":
                     result = run_replay(body)
                 else:
@@ -106,6 +122,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "status": "ok",
                         "mode": "local",
+                        "paired": Path(".local/test-chat-id").exists(),
                         "database": "DynamoDB Local",
                         "agent": "Strands direct tools",
                     }

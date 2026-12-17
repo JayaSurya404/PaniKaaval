@@ -17,3 +17,7 @@ local:
 	$(PYTHON) -m scripts.local
 connect-bot:
 	$(PYTHON) -m scripts.bot_setup
+
+.PHONY: telegram
+telegram:
+	$(PYTHON) -m scripts.telegram_local
