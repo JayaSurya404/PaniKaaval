@@ -11,3 +11,9 @@ deploy: build
 	sam deploy
 dev-web:
 	npm --prefix web run dev
+
+.PHONY: local connect-bot
+local:
+	$(PYTHON) -m scripts.local
+connect-bot:
+	$(PYTHON) -m scripts.bot_setup

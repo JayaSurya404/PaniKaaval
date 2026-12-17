@@ -3,6 +3,7 @@ import logging
 import os
 from datetime import datetime
 from functools import lru_cache
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -21,6 +22,8 @@ def now():
 
 @lru_cache
 def parameter(name):
+    if os.environ.get("PANIKAAVAL_LOCAL") == "1":
+        return Path(".local", name).read_text(encoding="utf8").strip()
     return boto3.client("ssm").get_parameter(
         Name="/panikaaval/telegram/" + name, WithDecryption=True
     )["Parameter"]["Value"]
@@ -44,6 +47,9 @@ def telegram(chat, text):
 
 def advise(farm, r):
     event = dict(report=r, **{k: farm[k] for k in ("crop", "stage", "language")})
+    if os.environ.get("PANIKAAVAL_LOCAL") == "1":
+        from functions.local_advice import messages
+        return messages(event)
     try:
         client = boto3.client(
             "lambda",

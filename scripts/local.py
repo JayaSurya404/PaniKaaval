@@ -1,0 +1,152 @@
+"""Single-origin operator dashboard and scheduler. Never forward this port publicly."""
+
+import json
+import logging
+import mimetypes
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+from scripts import local_db, seed
+from functions import pipeline, api, storage
+
+HOST = "127.0.0.1"
+PORT = 8371
+ORIGIN = f"http://{HOST}:{PORT}"
+ROOT = Path("web/out").resolve()
+log = logging.getLogger(__name__)
+
+
+def refresh_loop():
+    while True:
+        try:
+            pipeline.scheduled({}, None)
+        except Exception as e:
+            log.warning(
+                "Weather refresh error (%s). Cached data retained.", type(e).__name__
+            )
+        time.sleep(10800)
+
+
+def run_replay(body):
+    opts = json.loads(body)
+    if not isinstance(opts, dict):
+        raise ValueError()
+    if opts.get("send_to_telegram"):
+        return api.respond({"error": "Use the signed operator route"}, 403)
+    result = api.handler(dict(routeKey="POST /replay/run", body=body), None)
+    if result["statusCode"] == 200 and opts.get("simulate") is True:
+        data = json.loads(result["body"])
+        if data["eligible"]:
+            data["delivery"] = "simulated"
+            r = data["report"]
+            row = dict(
+                farm_id="demo#ooty",
+                night_key=r["night_date"]
+                + "#"
+                + r["level"]
+                + "#"
+                + pipeline.now().isoformat(),
+                level=r["level"],
+                score=r["score"],
+                delivery_status="simulated",
+                sent_at=pipeline.now().isoformat(),
+                message_en=data["message_en"],
+                message_local=data["message_local"],
+                sources=data["sources"],
+            )
+            storage.table("ALERTS").put_item(Item=storage.db(row))
+            return api.respond(data)
+    return result
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, data, status=200, mime="application/json; charset=utf-8"):
+        raw = data if isinstance(data, bytes) else data.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        self.dispatch("GET")
+
+    def do_POST(self):
+        self.dispatch("POST")
+
+    def dispatch(self, method):
+        if self.headers.get("Host") not in (f"{HOST}:{PORT}", f"localhost:{PORT}"):
+            return self.send("{}", 403)
+        path = urlsplit(self.path).path
+        try:
+            if method == "POST":
+                if (
+                    self.headers.get("Origin", ORIGIN) != ORIGIN
+                    or self.headers.get_content_type() != "application/json"
+                ):
+                    return self.send("{}", 403)
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= 4096:
+                    return self.send("{}", 400)
+                body = self.rfile.read(size).decode()
+                if path == "/replay/run":
+                    result = run_replay(body)
+                else:
+                    return self.send("{}", 404)
+            elif path == "/health":
+                result = api.respond(
+                    {
+                        "status": "ok",
+                        "mode": "local",
+                        "database": "DynamoDB Local",
+                        "agent": "Strands direct tools",
+                    }
+                )
+            elif path in ("/farms", "/replay"):
+                result = api.handler(dict(routeKey="GET " + path), None)
+            elif path.startswith("/farms/"):
+                result = api.handler(
+                    dict(routeKey="GET /farms/{id}", pathParameters={"id": path[7:]}),
+                    None,
+                )
+            else:
+                file = (ROOT / (path.lstrip("/") or "index.html")).resolve()
+                if not file.is_relative_to(ROOT) or not file.is_file():
+                    return self.send("{}", 404)
+                return self.send(
+                    file.read_bytes(),
+                    200,
+                    mimetypes.guess_type(file.name)[0] or "application/octet-stream",
+                )
+            self.send(result["body"], result["statusCode"])
+        except (ValueError, KeyError):
+            self.send('{"error":"Invalid request"}', 400)
+        except Exception as e:
+            log.warning("Local request failed: %s", type(e).__name__)
+            self.send('{"error":"Local service unavailable"}', 503)
+
+
+def main():
+    logging.basicConfig(level=logging.WARNING)
+    with ThreadingHTTPServer((HOST, PORT), Handler) as http:
+        db = local_db.launch()
+        try:
+            seed.seed(refresh=False)
+            threading.Thread(target=refresh_loop, daemon=True).start()
+            print("Dashboard", ORIGIN, flush=True)
+            http.serve_forever()
+        finally:
+            db.terminate()
+            db.wait(timeout=12)
+
+
+if __name__ == "__main__":
+    main()

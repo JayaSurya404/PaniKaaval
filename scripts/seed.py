@@ -6,7 +6,7 @@ from core.weather import forecast
 from functions import pipeline, storage
 
 
-def seed():
+def seed(refresh=True):
     for name, lat, lon, crop, stage in [
         ("Ooty", 11.41, 76.70, "tomato", "seedling"),
         ("Coonoor", 11.35, 76.80, "tea", "flush"),
@@ -26,8 +26,11 @@ def seed():
             demo=True,
             created_at=pipeline.now().isoformat(),
         )
-        storage.table("FARMS").put_item(Item=storage.db(farm))
-        pipeline.refresh(farm, forecast)
+        table = storage.table("FARMS")
+        if not table.get_item(Key={"farm_id": farm["farm_id"]}).get("Item"):
+            table.put_item(Item=storage.db(farm))
+        if refresh:
+            pipeline.refresh(farm, forecast)
 
 
 if __name__ == "__main__":
