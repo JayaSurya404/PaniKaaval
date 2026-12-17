@@ -1,1 +1,4 @@
 pytest==9.2.0
+
+-r requirements.txt
+moto[dynamodb]>=5,<6
