@@ -163,3 +163,40 @@ def test_signed_replay(aws, monkeypatch):
         assert data["delivery"] == expected
     assert len(sent) == 1 and sent[0][0] == "test" and "REPLAY" in sent[0][1]
     assert storage.history("tg#123456") == []
+
+
+def test_strands_tools_and_validation(aws, monkeypatch):
+    """Exercise Strands with scripted Bedrock responses and no AWS network calls."""
+    from botocore.client import BaseClient
+    from core.messages import advice
+
+    monkeypatch.setenv("MODEL", "amazon.nova-lite-v1:0")
+    report = replay()[0]
+    base = advice(report, "tomato", "seedling")
+    seen = []
+
+    def converse(client, operation, params):
+        assert operation == "Converse"
+        if len(params["messages"]) == 1:
+            blocks = [
+                {"toolUse": {"toolUseId": name, "name": name, "input": {}}}
+                for name in ("get_risk_report", "get_crop_playbook")
+            ]
+            reason = "tool_use"
+        else:
+            for block in params["messages"][-1]["content"]:
+                result = block["toolResult"]
+                assert result["status"] == "success"
+                seen.append(result["toolUseId"])
+            blocks = [{"text": json.dumps(base)}]
+            reason = "end_turn"
+        return {
+            "output": {"message": {"role": "assistant", "content": blocks}},
+            "stopReason": reason,
+            "usage": {"inputTokens": 20, "outputTokens": 10, "totalTokens": 30},
+            "metrics": {"latencyMs": 10},
+        }
+
+    monkeypatch.setattr(BaseClient, "_make_api_call", converse)
+    assert advisor.generate(report, "tomato", "seedling", base) == base
+    assert sorted(seen) == ["get_crop_playbook", "get_risk_report"]

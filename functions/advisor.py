@@ -26,6 +26,7 @@ def generate(report, crop, stage, base):
 
     model = BedrockModel(
         model_id=os.environ["MODEL"],
+        streaming=False,
         temperature=0,
         max_tokens=400,
         boto_client_config=Config(

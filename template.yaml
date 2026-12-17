@@ -71,7 +71,7 @@ Resources:
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Action: bedrock:InvokeModel
               Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
             - Effect: Allow
               Action: translate:TranslateText
