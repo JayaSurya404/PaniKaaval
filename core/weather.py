@@ -4,7 +4,13 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 IST = timezone(timedelta(hours=5, minutes=30))
-FIELDS = "temperature_2m relative_humidity_2m dew_point_2m cloud_cover wind_speed_10m".split()
+FIELDS = [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "dew_point_2m",
+    "cloud_cover",
+    "wind_speed_10m",
+]
 
 
 def url(lat, lon, dates=None):

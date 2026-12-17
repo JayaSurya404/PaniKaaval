@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
-from .weather import IST
+
 from .risk import LEVELS
+from .weather import IST
 
 
 def eligible(report, now, highest=None):

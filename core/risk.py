@@ -1,6 +1,7 @@
 """Deterministic risk index. Local timestamps are ISO hours in India."""
 
 from datetime import datetime, timedelta
+
 from .playbook import THRESHOLDS
 
 LEVELS = ("LOW", "WATCH", "HIGH", "SEVERE")
@@ -48,7 +49,7 @@ def _night(key, rows, threshold, start, stale):
         humidity=3 if rh is not None and rh < 65 else 0,
         duration=10 if count >= 3 else 5 if count else 0,
     )
-    score = min(100, sum(factors.values()))
+    score = max(0, min(100, sum(factors.values())))
     window = None
 
     def danger(j):

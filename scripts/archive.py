@@ -1,9 +1,10 @@
 """Recreate the selected Ooty replay from Open-Meteo."""
 
 import json
-from pathlib import Path
 from datetime import datetime
-from core.weather import fetch, series, url, IST
+from pathlib import Path
+
+from core.weather import IST, fetch, series, url
 
 SOURCE = url(11.41, 76.70, ("2023-01-19", "2023-01-21"))
 START = datetime(2023, 1, 19, 18, tzinfo=IST)

@@ -11,3 +11,5 @@ node_modules/
 out/
 *.tsbuildinfo
 *.log
+
+web/next-env.d.ts
