@@ -72,7 +72,15 @@ def run_replay(body):
     return result
 
 
+class DashboardServer(ThreadingHTTPServer):
+    # Chromium can request many JS chunks and fonts before the first paint.
+    request_queue_size = 128
+
+
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = 15
+
     def log_message(self, *args):
         pass
 
@@ -91,6 +99,7 @@ class Handler(BaseHTTPRequestHandler):
         self.dispatch("GET")
 
     def do_POST(self):
+        self.close_connection = True
         self.dispatch("POST")
 
     def dispatch(self, method):
@@ -109,7 +118,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size <= 4096:
                     return self.send("{}", 400)
                 body = self.rfile.read(size).decode()
-                if json.loads(body).get("send_to_telegram") and not self.headers.get(
+                payload = json.loads(body)
+                if not isinstance(payload, dict):
+                    return self.send("{}", 400)
+                if payload.get("send_to_telegram") and not self.headers.get(
                     "Origin"
                 ):
                     return self.send("{}", 403)
@@ -144,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
                     mimetypes.guess_type(file.name)[0] or "application/octet-stream",
                 )
             self.send(result["body"], result["statusCode"])
+        except ConnectionError:
+            self.close_connection = True
         except (ValueError, KeyError):
             self.send('{"error":"Invalid request"}', 400)
         except Exception as e:
@@ -153,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     logging.basicConfig(level=logging.WARNING)
-    with ThreadingHTTPServer((HOST, PORT), Handler) as http:
+    with DashboardServer((HOST, PORT), Handler) as http:
         db = local_db.launch()
         try:
             seed.seed(refresh=False)
