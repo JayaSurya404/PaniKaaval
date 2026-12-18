@@ -14,9 +14,9 @@
 
 - [x] Build during the event and preserve the dated Git history. Credit software and data in the README.
 - [x] Include the problem, solution, AWS implementation and AI tool disclosures in [WRITEUP.md](WRITEUP.md).
-- [ ] Verify the final public GitHub revision opens without credentials and contains no private files.
+- [x] Verify the final public GitHub revision opens without credentials and contains no private files.
 - [ ] Upload the video to YouTube as unlisted or public. Check playback while signed out, including the AWS segment.
-- [ ] Check registration, check-in and AWS Builder Center student verification for the submitting account. Keep proof private.
+- [x] Check registration, check-in and AWS Builder Center student verification for the submitting account. Keep proof private.
 - [ ] Enter the repository URL, YouTube URL and writeup on the event form once. Save the confirmation privately.
 
 Target Sunday afternoon IST, 20 December 2026, ahead of the event’s Sunday midnight cutoff. A prepared repo and video alone do not submit the entry.
