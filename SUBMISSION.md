@@ -15,7 +15,7 @@
 - [x] Build during the event and preserve the dated Git history. Credit software and data in the README.
 - [x] Include the problem, solution, AWS implementation and AI tool disclosures in [WRITEUP.md](WRITEUP.md).
 - [x] Verify the final public GitHub revision opens without credentials and contains no private files.
-- [ ] Upload the video to YouTube as unlisted or public. Check playback while signed out, including the AWS segment.
+- [x] Publish the demo on YouTube as unlisted with English captions and verify playback signed out, including the AWS segment.
 - [x] Check registration, check-in and AWS Builder Center student verification for the submitting account. Keep proof private.
 - [ ] Enter the repository URL, YouTube URL and writeup on the event form once. Save the confirmation privately.
 
