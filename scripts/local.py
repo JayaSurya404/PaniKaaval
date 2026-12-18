@@ -4,6 +4,7 @@ import json
 import logging
 import mimetypes
 import secrets
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -187,6 +188,10 @@ def main():
             seed.seed(refresh=False)
             threading.Thread(target=refresh_loop, daemon=True).start()
             print("Dashboard", ORIGIN, flush=True)
+            if "--open" in sys.argv:
+                import webbrowser
+
+                webbrowser.open(ORIGIN)
             http.serve_forever()
         finally:
             db.terminate()

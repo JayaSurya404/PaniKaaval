@@ -1,5 +1,7 @@
 # PaniKaaval · Winter Hacks 2026
 
+> Original proposal. The submitted design uses local AWS tools to avoid cloud charges. Follow [the README](README.md) for the working setup, current score and delivery status.
+
 At 7 PM, a Nilgiris farmer gets a Tamil warning with **the danger hours and three actions for their crop**. Freeze Saturday night. Submit Sunday afternoon IST.
 
 ## Architecture and data flow

@@ -555,7 +555,11 @@ function Replay({ paired }: { paired: boolean }) {
       "Message",
       result?.delivery === "sent"
         ? "Sent to paired Telegram chat"
-        : "Simulated delivery · recorded in history",
+        : result?.delivery === "simulated"
+          ? "Simulated delivery · recorded in history"
+          : result && result.delivery !== "preview"
+            ? "Telegram delivery · " + result.delivery
+            : "Preview only · no message sent",
     ],
   ] as const;
   return (
@@ -658,7 +662,7 @@ function Replay({ paired }: { paired: boolean }) {
               <b>PaniKaaval</b>
               <small>
                 Telegram preview ·{" "}
-                {result?.delivery === "sent" ? "delivered" : "simulated"}
+                {result?.delivery === "sent" ? "delivered" : result?.delivery || "simulated"}
               </small>
             </div>
           </div>
