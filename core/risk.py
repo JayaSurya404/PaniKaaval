@@ -42,7 +42,9 @@ def _night(key, rows, threshold, start, stale):
     )
     count = sum(t is not None and t <= threshold for t in temps)
     factors = dict(
-        temperature=round(max(0, min(75, 50 - 10 * (minimum - threshold)))),
+        # With a zero floor here, a clear, dry and still 20°C night alone
+        # can reach WATCH. Let warmth offset those 30 points before clamping.
+        temperature=round(max(-30, min(75, 50 - 10 * (minimum - threshold)))),
         cloud=0 if cloud is None else 12 if cloud <= 25 else -8 if cloud >= 75 else 0,
         wind=0 if wind is None else 10 if wind <= 2 else -8 if wind >= 5 else 0,
         dew_point=5 if dew is not None and minimum - dew >= 4 else 0,

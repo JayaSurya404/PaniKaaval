@@ -168,6 +168,7 @@ def test_signed_replay(aws, monkeypatch):
 def test_strands_tools_and_validation(aws, monkeypatch):
     """Exercise Strands with scripted Bedrock responses and no AWS network calls."""
     from botocore.client import BaseClient
+
     from core.messages import advice
 
     monkeypatch.setenv("MODEL", "amazon.nova-lite-v1:0")
@@ -268,3 +269,37 @@ def test_private_buttons_and_language(aws, monkeypatch):
         }
     )
     assert len(calls) == before
+
+
+def test_local_replay_and_history(aws, monkeypatch):
+    from scripts.local import run_replay
+
+    for lang in ("ta", "hi"):
+        response = run_replay(json.dumps({"language": lang, "simulate": True}))
+        assert response["statusCode"] == 200
+        result = json.loads(response["body"])
+        assert result["delivery"] == "simulated"
+        assert result["report"]["score"] == 77
+    assert len(storage.history("demo#ooty")) == 2
+    assert storage.history(aws["farm_id"]) == []
+    with pytest.raises(ValueError):
+        run_replay('{"send_to_telegram":"false"}')
+
+
+def test_local_strands_no_cloud(monkeypatch):
+    from botocore.client import BaseClient
+
+    # Mock the AWS transport so a regression cannot silently make paid requests.
+    monkeypatch.setenv("PANIKAAVAL_LOCAL", "1")
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Unexpected AWS API call")
+
+    monkeypatch.setattr(BaseClient, "_make_api_call", forbidden)
+    for lang in ("ta", "hi", "en"):
+        result = pipeline.advise(
+            dict(language=lang, stage="seedling", crop="tomato"), replay()[0]
+        )
+        assert "Strands" in result["sources"]["agent"]
+        assert "4.3" in result["message_local"] and "04:00" in result["message_local"]

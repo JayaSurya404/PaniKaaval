@@ -48,8 +48,13 @@ def telegram(chat, text):
 def advise(farm, r):
     event = dict(report=r, **{k: farm[k] for k in ("crop", "stage", "language")})
     if os.environ.get("PANIKAAVAL_LOCAL") == "1":
-        from functions.local_advice import messages
-        return messages(event)
+        try:
+            from functions.local_advice import messages
+
+            return messages(event)
+        except Exception as e:
+            log.warning("Local Strands fallback: %s", type(e).__name__)
+            return advisor.handler(event, None)
     try:
         client = boto3.client(
             "lambda",

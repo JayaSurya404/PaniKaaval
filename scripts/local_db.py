@@ -1,13 +1,14 @@
 """Install DynamoDB Local from AWS and keep all SDK calls on this computer."""
 
-import os
-import time
 import hashlib
-import subprocess
-import zipfile
+import os
 import socket
+import subprocess
+import time
+import zipfile
 from pathlib import Path
 from urllib.request import urlopen
+
 import boto3
 
 HOME = Path(".local")

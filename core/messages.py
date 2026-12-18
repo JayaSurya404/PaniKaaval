@@ -3,7 +3,7 @@ import re
 from .playbook import THRESHOLDS, actions
 from .risk import LEVELS
 
-# Reviewed as fixed alternatives to untrusted model text.
+# Fixed alternatives to model text. Field validation is still needed.
 NAMES = {
     "en": list(THRESHOLDS),
     "ta": ["தக்காளி", "உருளைக்கிழங்கு", "கேரட்", "முட்டைக்கோஸ்", "தேயிலை", "கோதுமை"],
@@ -16,7 +16,7 @@ LABELS = {
 }
 LOCAL = {
     "ta": (
-        "பனிப்பொழிவு ஆபத்து",
+        "உறைபனி ஆபத்து",
         "இரவில் குறைந்த வெப்பநிலை",
         "முதலில் தாழ்வான பகுதிகளைச் சரிபார்க்கவும்.",
         "செடிகளை நசுக்காமல் துணியின் ஓரங்களைப் பொருத்தவும்.",

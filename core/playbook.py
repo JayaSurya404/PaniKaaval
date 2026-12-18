@@ -12,7 +12,7 @@ THRESHOLDS = {
 }
 
 PROTECT = {
-    "seedling": "Cover seedlings with breathable frost cloth before dusk.",
+    "seedling": "Cover seedlings with breathable frost cloth.",
     "vegetative": "Drape frost cloth over supports above young leaves.",
     "flowering": "Shield flowering plants with supported frost cloth where feasible.",
     "flush": "Protect tender tea shoots with supported frost cloth where feasible.",
@@ -27,7 +27,7 @@ def actions(crop, stage):
         raise ValueError("Invalid crop stage")
     return [
         f"Check low spots in the {crop} plot first.",
-        PROTECT[stage].replace(" before dusk", ""),
+        PROTECT[stage],
         "Check exposed plants for damage after thawing."
         if stage in ("root", "tuber")
         else "Secure cover edges against wind without crushing plants.",

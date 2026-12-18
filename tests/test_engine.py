@@ -42,6 +42,25 @@ def test_archive():
     assert reports(HOURS, "carrot", "root")[0]["level"] == "WATCH"
 
 
+def test_warm_clear_night_cannot_reach_watch_from_weather_modifiers_alone():
+    warm = [
+        dict(
+            h,
+            temperature_2m=10.3,
+            dew_point_2m=3,
+            relative_humidity_2m=60,
+            wind_speed_10m=0,
+            cloud_cover=0,
+        )
+        for h in HOURS
+    ]
+    for crop, stages in THRESHOLDS.items():
+        for stage in stages:
+            for r in reports(warm, crop, stage):
+                assert r["level"] == "LOW" and not r["window"]
+                assert not eligible(r, START)
+
+
 def test_inputs():
     cold = [
         dict(

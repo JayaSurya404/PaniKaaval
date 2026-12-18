@@ -3,17 +3,21 @@
 import json
 import logging
 import mimetypes
+import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from functions import api, pipeline, storage
 from scripts import local_db, seed
-from functions import pipeline, api, storage
 
 HOST = "127.0.0.1"
 PORT = 8371
 ORIGIN = f"http://{HOST}:{PORT}"
+LOCAL_ORIGINS = {ORIGIN, f"http://localhost:{PORT}"}
+DEV_ORIGINS = {"http://127.0.0.1:3000", "http://localhost:3000"}
 ROOT = Path("web/out").resolve()
 log = logging.getLogger(__name__)
 
@@ -33,7 +37,9 @@ def run_replay(body):
     opts = json.loads(body)
     if not isinstance(opts, dict):
         raise ValueError()
-    send = opts.pop("send_to_telegram", False) is True
+    send = opts.pop("send_to_telegram", False)
+    if not isinstance(send, bool) or not isinstance(opts.get("simulate", False), bool):
+        raise ValueError("Use boolean flags")
     if send and not Path(".local/test-chat-id").exists():
         return api.respond({"error": "Pair your test chat first."}, 403)
     body = json.dumps(opts)
@@ -43,11 +49,13 @@ def run_replay(body):
         if data["eligible"]:
             if send:
                 keys = ("message_en", "message_local", "sources")
+                when = pipeline.now()
+                bucket = when.replace(second=(when.second // 10) * 10, microsecond=0)
                 data["delivery"] = pipeline.deliver(
                     {"farm_id": "demo#ooty"},
                     data["report"],
                     {k: data[k] for k in keys},
-                    replay=str(int(time.time() // 10)),
+                    replay=bucket.isoformat(),
                 )
                 return api.respond(data)
             data["delivery"] = "simulated"
@@ -58,7 +66,9 @@ def run_replay(body):
                 + "#"
                 + r["level"]
                 + "#"
-                + pipeline.now().isoformat(),
+                + pipeline.now().isoformat()
+                + "#"
+                + secrets.token_hex(4),
                 level=r["level"],
                 score=r["score"],
                 delivery_status="simulated",
@@ -110,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST":
                 if (
                     self.headers.get("Origin", ORIGIN)
-                    not in (ORIGIN, f"http://localhost:{PORT}")
+                    not in LOCAL_ORIGINS | DEV_ORIGINS
                     or self.headers.get_content_type() != "application/json"
                 ):
                     return self.send("{}", 403)
@@ -121,8 +131,9 @@ class Handler(BaseHTTPRequestHandler):
                 payload = json.loads(body)
                 if not isinstance(payload, dict):
                     return self.send("{}", 400)
-                if payload.get("send_to_telegram") and not self.headers.get(
-                    "Origin"
+                if (
+                    payload.get("send_to_telegram")
+                    and self.headers.get("Origin") not in LOCAL_ORIGINS
                 ):
                     return self.send("{}", 403)
                 if path == "/replay/run":
@@ -134,7 +145,10 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "status": "ok",
                         "mode": "local",
-                        "paired": Path(".local/test-chat-id").exists(),
+                        "paired": all(
+                            Path(".local", key).exists()
+                            for key in ("token", "test-chat-id")
+                        ),
                         "database": "DynamoDB Local",
                         "agent": "Strands direct tools",
                     }
