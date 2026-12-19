@@ -101,6 +101,54 @@ def test_lambda_direct_tools_without_inference(monkeypatch):
     assert "தக்காளி" in result["message_local"]
 
 
+def test_phone_check_requires_matched_active_chat_and_status(aws, tmp_path, monkeypatch):
+    from scripts import verify_phone
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(verify_phone, "urlopen", lambda *a, **kw: pytest.fail("Unexpected send"))
+    verify_phone.check(True)
+    pair = tmp_path / ".local" / "test-chat-id"
+    pair.parent.mkdir()
+    pair.write_text("999")
+    verify_phone.check(True)
+    pair.write_text(str(aws["chat_id"]))
+    verify_phone.check(True)
+    table = storage.table("FARMS")
+    aws["last_risk"] = {"score": 77}
+    table.put_item(Item=storage.db(aws))
+    assert verify_phone.readiness() == "Ready"
+    verify_phone.check()
+    aws["active"] = False
+    table.put_item(Item=storage.db(aws))
+    verify_phone.check(True)
+
+
+def test_two_phone_checks_with_mock_telegram(aws, tmp_path, monkeypatch):
+    import io
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from scripts import local, verify_phone
+
+    monkeypatch.chdir(tmp_path)
+    pair = tmp_path / ".local" / "test-chat-id"
+    pair.parent.mkdir()
+    pair.write_text(str(aws["chat_id"]))
+    aws["last_risk"] = {"score": 77}
+    storage.table("FARMS").put_item(Item=storage.db(aws))
+    clock = [START]
+    monkeypatch.setattr(pipeline, "now", lambda: clock[0])
+
+    def advance_clock(seconds):
+        clock[0] += timedelta(seconds=seconds)
+
+    monkeypatch.setattr(verify_phone, "time", SimpleNamespace(sleep=advance_clock))
+    monkeypatch.setattr(pipeline, "telegram", lambda chat, text: "sent")
+    monkeypatch.setattr(verify_phone, "urlopen",
+                        lambda req, timeout: io.StringIO(local.run_replay(req.data)["body"]))
+    verify_phone.check(True)
+    assert len(storage.history("demo#ooty")) == 2
+
+
 def test_replay(aws):
     res = request("POST /replay/run")
     data = json.loads(res["body"])

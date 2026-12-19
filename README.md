@@ -93,6 +93,8 @@ Real replay sends require `send_to_telegram` and a paired local chat with a same
 
 For a private test, choose **Demo farm · Ooty** after language selection or type `/ooty` at the location step. This uses the public sample coordinates without requesting your device location.
 
+After pairing, farm confirmation and a successful `/status`, use the virtual environment's `python -m scripts.verify_phone` to check readiness without sending a message. With the test recipient's consent, `python -m scripts.verify_phone --send-twice` requests two real Tamil replay messages 11 seconds apart. It checks Telegram API acceptance and a new matching history row for each run. Confirm receipt on the device separately. If a send is uncertain, inspect the chat before retrying.
+
 Use a dedicated test bot and sample coordinates. In Telegram, create a bot with BotFather using `/newbot`. Leave `make local` running. In a second terminal run `make connect-bot` and enter the token in the masked Tk window. The token and local database are stored on disk under `.local` in the working directory. Keep access private.
 
 With a configured free ngrok agent on PATH, `make telegram` exposes the webhook on port 8372 and registers it with Telegram. This replaces any existing webhook on the test bot. Open the private one-time link printed in the terminal and tap Start. Choose language, farm location, crop and growth stage, then confirm. Check `/status`, `/language`, `/help` and `/stop`. Refresh the dashboard to enable a paired test send. Stop the webhook with Ctrl+C. Stopping alerts retains the farm record.
