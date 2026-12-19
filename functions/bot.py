@@ -109,13 +109,19 @@ def advance(f, text, location):
             return prompt("done" if f["active"] else "new", HELP[i])
         step = "location"
     if step == "location":
+        sample = tr("Demo farm · Ooty", "மாதிரி பண்ணை · ஊட்டி", "नमूना खेत · ऊटी")
+        if text in (sample, "/ooty"):
+            location = {"latitude": 11.41, "longitude": 76.70}
         if not location:
             share = tr("Share farm location", "பண்ணை இடத்தைப் பகிரவும்", "खेत का स्थान भेजें")
             return prompt(
                 "location",
                 share,
                 {
-                    "keyboard": [[{"text": share, "request_location": True}]],
+                    "keyboard": [
+                        [{"text": sample}],
+                        [{"text": share, "request_location": True}],
+                    ],
                     "resize_keyboard": True,
                     "one_time_keyboard": True,
                 },

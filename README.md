@@ -91,11 +91,15 @@ Real replay sends require `send_to_telegram` and a paired local chat with a same
 
 ## Optional Telegram test
 
+For a private test, choose **Demo farm · Ooty** after language selection or type `/ooty` at the location step. This uses the public sample coordinates without requesting your device location.
+
 Use a dedicated test bot and sample coordinates. In Telegram, create a bot with BotFather using `/newbot`. Leave `make local` running. In a second terminal run `make connect-bot` and enter the token in the masked Tk window. The token and local database are stored on disk under `.local` in the working directory. Keep access private.
 
 With a configured free ngrok agent on PATH, `make telegram` exposes the webhook on port 8372 and registers it with Telegram. This replaces any existing webhook on the test bot. Open the private one-time link printed in the terminal and tap Start. Choose language, farm location, crop and growth stage, then confirm. Check `/status`, `/language`, `/help` and `/stop`. Refresh the dashboard to enable a paired test send. Stop the webhook with Ctrl+C. Stopping alerts retains the farm record.
 
 ## Optional cloud path
+
+The SAM stack includes optional Amplify Hosting. The [Free plan instructions](docs/DEPLOY.md#free-plan-with-amplify-hosting) cover account checks and publishing. In cloud mode the public API reads only seeded farms. Personal Telegram registrations stay off the public dashboard. The advisor uses direct Strands tools when model inference is disabled.
 
 The [deployment guide](docs/DEPLOY.md) describes the unverified cloud setup. Cloud resources may incur charges. The local build avoids this dependency. Run `sam validate --lint --region us-east-1` and `make build` with SAM CLI installed to check the template and produce the function packages and static site without deploying.
 

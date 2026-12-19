@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import os
 import time
 
 from functions import pipeline, storage
@@ -88,7 +89,15 @@ def handler(event, context):
                     farm, report, msg, replay=event["headers"]["x-replay-time"]
                 )
         return respond(result)
-    farms = [f for f in storage.farms() if f.get("active") and f.get("public_id")]
+    if os.getenv("DEMO_ONLY") == "true":
+        # The publicly hosted dashboard must never expose Telegram registrations.
+        farms = []
+        for name in ("ooty", "coonoor", "kotagiri", "avalanche"):
+            item = storage.table("FARMS").get_item(Key={"farm_id": "demo#" + name}).get("Item")
+            if item and item.get("active") and item.get("demo") and item.get("public_id") == name:
+                farms.append(storage.native(item))
+    else:
+        farms = [f for f in storage.farms() if f.get("active") and f.get("public_id")]
     if route == "GET /farms":
         return respond([public(f, False) for f in farms])
     for f in farms:

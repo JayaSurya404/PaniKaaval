@@ -63,6 +63,44 @@ def request(route, **kwargs):
     return api.handler(dict(routeKey=route, **kwargs), None)
 
 
+@pytest.mark.parametrize("language", ["ta", "en", "hi"])
+def test_sample_location_onboarding(language):
+    from functions.bot import advance
+
+    f = {"active": False}
+    advance(f, "/start", None)
+    _, keyboard = advance(f, language, None)
+    choice = keyboard["keyboard"][0][0]
+    assert "request_location" not in choice
+    for value in (choice["text"], "tomato", "seedling", "yes"):
+        response, _ = advance(f, value, None)
+    assert response == "status" and f["active"]
+    assert (f["lat"], f["lon"]) == (11.41, 76.70)
+    advance(f, "/stop", None)
+    assert not f["active"]
+
+
+def test_cloud_dashboard_never_lists_private_farms(aws, monkeypatch):
+    from scripts.seed import seed
+
+    monkeypatch.setenv("DEMO_ONLY", "true")
+    seed(refresh=False)
+    rows = json.loads(request("GET /farms")["body"])
+    assert {row["id"] for row in rows} == {"ooty", "coonoor", "avalanche", "kotagiri"}
+    assert request("GET /farms/{id}", pathParameters={"id": "aaa"})["statusCode"] == 404
+    assert request("GET /farms/{id}", pathParameters={"id": "ooty"})["statusCode"] == 200
+
+
+def test_lambda_direct_tools_without_inference(monkeypatch):
+    monkeypatch.setenv("DIRECT_TOOLS", "true")
+    monkeypatch.setenv("ENABLE_AI", "false")
+    report, _ = replay()
+    event = dict(report=report, crop="tomato", stage="seedling", language="ta")
+    result = advisor.handler(event, None)
+    assert "Strands" in result["sources"]["agent"]
+    assert "தக்காளி" in result["message_local"]
+
+
 def test_replay(aws):
     res = request("POST /replay/run")
     data = json.loads(res["body"])
@@ -260,7 +298,8 @@ def test_private_buttons_and_language(aws, monkeypatch):
     cb = {"message": msg, "data": "ta", "id": "inline"}
     bot.process({"update_id": 2, "callback_query": cb})
     assert calls[-2][0] == "answerCallbackQuery"
-    assert calls[-1][1]["reply_markup"]["keyboard"][0][0]["request_location"]
+    keyboard = calls[-1][1]["reply_markup"]["keyboard"]
+    assert sum(bool(key.get("request_location")) for row in keyboard for key in row) == 1
     before = len(calls)
     bot.process(
         {

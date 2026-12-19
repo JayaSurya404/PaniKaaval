@@ -9,17 +9,39 @@ Parameters:
     Type: String
     AllowedValues: ['true','false']
     Default: 'false'
+  HostDashboard:
+    Type: String
+    AllowedValues: ['true','false']
+    Default: 'false'
+Conditions:
+  UseAmplify: !Equals [!Ref HostDashboard, 'true']
 Globals:
   Function:
     Runtime: python3.12
     MemorySize: 384
     Timeout: 28
 Resources:
+  Site:
+    Type: AWS::Amplify::App
+    Condition: UseAmplify
+    Properties:
+      Name: !Sub '${AWS::StackName}-dashboard'
+      Platform: WEB
+      EnableBranchAutoDeletion: false
+  SiteBranch:
+    Type: AWS::Amplify::Branch
+    Condition: UseAmplify
+    Properties:
+      AppId: !GetAtt Site.AppId
+      BranchName: main
+      EnableAutoBuild: false
+      Stage: PRODUCTION
   Api:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: [!Ref DashboardOrigin]
+        AllowOrigins:
+          - !If [UseAmplify, !Sub 'https://main.${Site.DefaultDomain}', !Ref DashboardOrigin]
         AllowMethods: [GET, POST]
         AllowHeaders: [Content-Type]
       DefaultRouteSettings:
@@ -68,6 +90,7 @@ Resources:
         Variables:
           MODEL: amazon.nova-lite-v1:0
           ENABLE_AI: !Ref EnableAI
+          DIRECT_TOOLS: 'true'
       Policies:
         - Statement:
             - Effect: Allow
@@ -153,6 +176,7 @@ Resources:
       Handler: functions.api.handler
       Environment:
         Variables:
+          DEMO_ONLY: 'true'
           ADVISOR: !Ref Advisor
           FARMS: !Ref Farms
           ALERTS: !Ref Alerts
@@ -196,5 +220,11 @@ Resources:
             Path: '/replay/run'
             Method: POST
 Outputs:
+  SiteAppId:
+    Condition: UseAmplify
+    Value: !GetAtt Site.AppId
+  DashboardUrl:
+    Condition: UseAmplify
+    Value: !Sub 'https://main.${Site.DefaultDomain}'
   ApiUrl:
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}

@@ -63,6 +63,13 @@ def translate(item, lang):
 
 
 def handler(event, context):
+    if os.getenv("DIRECT_TOOLS") == "true" and os.getenv("ENABLE_AI") != "true":
+        try:
+            from functions.local_advice import messages
+
+            return messages(event)
+        except Exception as e:
+            log.warning("Direct tool fallback: %s", type(e).__name__)
     args = event["report"], event["crop"], event["stage"]
     lang = event["language"]
     english = advice(*args)
